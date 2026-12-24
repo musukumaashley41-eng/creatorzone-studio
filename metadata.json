@@ -1,0 +1,6 @@
+{
+  "name": "Presskit — Creator Content Studio",
+  "description": "Design posters, craft scroll-stopping captions, polish platform bios, and plan social campaigns with premium templates and creator subscriptions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

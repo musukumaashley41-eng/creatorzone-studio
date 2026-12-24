@@ -1,0 +1,241 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTagList(tags) {
+      return tags is list
+        && tags.size() <= 10
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 48));
+    }
+
+    function isValidUserProfile(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.displayName, 1, 100)
+        && isValidString(data.email, 0, 200)
+        && data.plan in ['free', 'pro', 'studio']
+        && data.billingCycle in ['monthly', 'annual']
+        && isValidString(data.defaultHandle, 0, 64)
+        && isValidString(data.defaultNiche, 0, 160)
+        && isValidString(data.brandVoice, 0, 240)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCreation(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.type in ['poster', 'caption', 'bio', 'campaign']
+        && isValidString(data.title, 1, 120)
+        && isValidString(data.platform, 0, 40)
+        && isValidString(data.templateId, 0, 64)
+        && data.isFavorite is bool
+        && isValidString(data.bodyText, 0, 6000)
+        && isValidString(data.metaKicker, 0, 120)
+        && isValidString(data.metaSubline, 0, 300)
+        && isValidString(data.metaFooter, 0, 120)
+        && data.aspectRatio in ['4:5', '1:1', '9:16', '16:9', 'text']
+        && data.fontStyle in ['display', 'serif', 'mono']
+        && data.align in ['left', 'center', 'right']
+        && (data.scrimOpacity is number && data.scrimOpacity >= 0 && data.scrimOpacity <= 1)
+        && isValidString(data.accentHex, 0, 16)
+        && isValidTagList(data.tags)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchase(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.itemType in ['template', 'subscription']
+        && isValidId(data.itemId)
+        && data.itemId.size() <= 64
+        && isValidString(data.itemTitle, 1, 120)
+        && (data.amountCents is number && data.amountCents >= 0 && data.amountCents <= 500000)
+        && data.currency == 'USD'
+        && data.status == 'completed'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBrandKit(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidString(data.name, 1, 80)
+        && isValidString(data.handle, 0, 64)
+        && isValidString(data.tone, 0, 40)
+        && isValidString(data.niche, 0, 160)
+        && isValidString(data.audience, 0, 200)
+        && isValidString(data.primaryColor, 0, 16)
+        && data.fontStyle in ['display', 'serif', 'mono']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Owner-only private creator profile (contains email PII)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && userId == request.auth.uid;
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && incoming().keys().hasAll([
+          'ownerId', 'displayName', 'email', 'plan', 'billingCycle',
+          'defaultHandle', 'defaultNiche', 'brandVoice', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'plan', 'billingCycle',
+          'defaultHandle', 'defaultNiche', 'brandVoice', 'createdAt', 'updatedAt'
+        ])
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'billingCycle', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['defaultHandle', 'defaultNiche', 'brandVoice', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        );
+
+      allow delete: if false;
+    }
+
+    // Owner-only saved creations
+    match /creations/{creationId} {
+      allow get: if isSignedIn() && isValidId(creationId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(creationId)
+        && incoming().keys().hasAll([
+          'ownerId', 'type', 'title', 'platform', 'templateId', 'isFavorite',
+          'bodyText', 'metaKicker', 'metaSubline', 'metaFooter',
+          'aspectRatio', 'fontStyle', 'align', 'scrimOpacity', 'accentHex',
+          'tags', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'type', 'title', 'platform', 'templateId', 'isFavorite',
+          'bodyText', 'metaKicker', 'metaSubline', 'metaFooter',
+          'aspectRatio', 'fontStyle', 'align', 'scrimOpacity', 'accentHex',
+          'tags', 'createdAt', 'updatedAt'
+        ])
+        && isValidCreation(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(creationId)
+        && existing().ownerId == request.auth.uid
+        && isValidCreation(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['isFavorite', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'platform', 'templateId', 'bodyText',
+            'metaKicker', 'metaSubline', 'metaFooter',
+            'aspectRatio', 'fontStyle', 'align', 'scrimOpacity', 'accentHex',
+            'tags', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(creationId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Owner-only immutable purchase & license receipts
+    match /purchases/{purchaseId} {
+      allow get: if isSignedIn() && isValidId(purchaseId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(purchaseId)
+        && incoming().keys().hasAll([
+          'ownerId', 'itemType', 'itemId', 'itemTitle',
+          'amountCents', 'currency', 'status', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'itemType', 'itemId', 'itemTitle',
+          'amountCents', 'currency', 'status', 'createdAt'
+        ])
+        && isValidPurchase(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update, delete: if false;
+    }
+
+    // Owner-only reusable brand voice kits
+    match /brandKits/{kitId} {
+      allow get: if isSignedIn() && isValidId(kitId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(kitId)
+        && incoming().keys().hasAll([
+          'ownerId', 'name', 'handle', 'tone', 'niche',
+          'audience', 'primaryColor', 'fontStyle', 'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'name', 'handle', 'tone', 'niche',
+          'audience', 'primaryColor', 'fontStyle', 'createdAt', 'updatedAt'
+        ])
+        && isValidBrandKit(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(kitId)
+        && existing().ownerId == request.auth.uid
+        && isValidBrandKit(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'handle', 'tone', 'niche', 'audience',
+          'primaryColor', 'fontStyle', 'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() && isValidId(kitId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private creator profile, brand defaults, and subscription tier.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["free", "pro", "studio"]
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["monthly", "annual"]
+        },
+        "defaultHandle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "defaultNiche": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "brandVoice": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "displayName", "email", "plan", "billingCycle", "defaultHandle", "defaultNiche", "brandVoice", "createdAt", "updatedAt"]
+    },
+    "Creation": {
+      "title": "Creation",
+      "description": "Saved creator asset such as a poster layout, caption set, bio, or campaign plan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["poster", "caption", "bio", "campaign"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "platform": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "templateId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "isFavorite": {
+          "type": "boolean"
+        },
+        "bodyText": {
+          "type": "string",
+          "maxLength": 6000
+        },
+        "metaKicker": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "metaSubline": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "metaFooter": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["4:5", "1:1", "9:16", "16:9", "text"]
+        },
+        "fontStyle": {
+          "type": "string",
+          "enum": ["display", "serif", "mono"]
+        },
+        "align": {
+          "type": "string",
+          "enum": ["left", "center", "right"]
+        },
+        "scrimOpacity": {
+          "type": "number"
+        },
+        "accentHex": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 10 hashtags or labels."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "type", "title", "platform", "templateId", "isFavorite", "bodyText", "metaKicker", "metaSubline", "metaFooter", "aspectRatio", "fontStyle", "align", "scrimOpacity", "accentHex", "tags", "createdAt", "updatedAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Immutable receipt record for an unlocked premium template or subscription upgrade.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["template", "subscription"]
+        },
+        "itemId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 64
+        },
+        "itemTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "amountCents": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "itemType", "itemId", "itemTitle", "amountCents", "currency", "status", "createdAt"]
+    },
+    "BrandKit": {
+      "title": "BrandKit",
+      "description": "Reusable brand voice preset for consistent captions, bios, and posters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "handle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "tone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "niche": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "audience": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "primaryColor": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "fontStyle": {
+          "type": "string",
+          "enum": ["display", "serif", "mono"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "handle", "tone", "niche", "audience", "primaryColor", "fontStyle", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only creator account profile, brand defaults, and plan selection."
+    },
+    "/creations/{creationId}": {
+      "schema": { "$ref": "#/entities/Creation" },
+      "description": "Owner-only saved posters, caption drafts, bios, and social content packs."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/Purchase" },
+      "description": "Owner-only immutable template license and subscription unlock records."
+    },
+    "/brandKits/{kitId}": {
+      "schema": { "$ref": "#/entities/BrandKit" },
+      "description": "Owner-only reusable brand voice and typography presets."
+    }
+  }
+}
